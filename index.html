@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#1e5540">
 <link rel="icon" href="brand/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/unb-cyr.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=d73d61e6">
+<link rel="stylesheet" href="style.css?v=9602074e">
 </head>
 <body>
 <header class="top">
@@ -37,6 +37,15 @@
   <div class="rail" id="rail" tabindex="0" aria-label="Одежда в наличии"></div>
 </section>
 
+<section class="hb" id="handBanner">
+  <div>
+    <h2>Ручная работа</h2>
+    <p>Свечи, букеты, картины и вещи из дерева. Можно заказать своё.</p>
+    <a class="btn" href="#hand">Смотреть</a>
+  </div>
+  <div class="hb-pics" id="handPics"></div>
+</section>
+
 <section class="look" id="look">
   <div class="look-head">
     <h2>Крути, пока не влюбишься</h2>
@@ -59,6 +68,15 @@
 
 <section class="shop" id="shop">
   <div class="res" id="res" hidden><a class="back" id="back" href="#">← На главную</a><h2 id="resT"></h2></div>
+  <div class="hand" id="handPage" hidden>
+    <p>Свечи, букеты, картины и другие вещи, сделанные руками.</p>
+    <details class="wish">
+      <summary class="btn">Заказать своё</summary>
+      <label class="lab" for="wish">Напиши, что сделать: вещь, надпись, цвет, размер</label>
+      <textarea class="fld" id="wish" maxlength="600" placeholder="Например: лавандовая свеча с надписью «Маме»"></textarea>
+      <a class="btn" id="wishSend" target="_blank" rel="noopener" href="#">Написать в Telegram</a>
+    </details>
+  </div>
   <nav class="cats" id="cats" aria-label="Категории"></nav>
   <div class="bar">
     <div class="seg" id="seg" role="group" aria-label="Срок доставки"></div>
@@ -105,9 +123,16 @@
 
 <dialog id="item" class="item" aria-labelledby="iName"></dialog>
 <dialog id="cart" class="cart" aria-labelledby="cName"></dialog>
+<dialog id="zoom" class="zoom" aria-label="Фото крупно">
+  <div class="zstage" id="zstage"><img id="zimg" alt=""></div>
+  <button type="button" class="x" data-close aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+  <button type="button" class="znav prev" data-z="-1" aria-label="Предыдущее фото">‹</button>
+  <button type="button" class="znav next" data-z="1" aria-label="Следующее фото">›</button>
+  <span class="zcount" id="zcount" aria-live="polite"></span>
+</dialog>
 <div class="toast" id="toast" role="status"></div>
-<script src="data.js?v=d909f3fa"></script>
-<script src="uz.js?v=ac6649ba"></script>
-<script src="app.js?v=e1054191"></script>
+<script src="data.js?v=939b15b2"></script>
+<script src="uz.js?v=bc3c7c9c"></script>
+<script src="app.js?v=05a60f9e"></script>
 </body>
 </html>

@@ -24,12 +24,13 @@ if (LANG == 'uz') {
 $('lang').textContent = LANG == 'uz' ? 'RU' : 'UZ';
 $('lang').onclick = () => { save('lang', LANG == 'uz' ? 'ru' : 'uz'); location.reload(); };
 const X = '<button class="x" data-close aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button>';
+const LOUPE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M8 10.5h5M10.5 8v5"/></svg>';
 const BAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/></svg>';
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20Z"/></svg>';
 
 let fav = new Set(load('fav', []).filter(id => byId.has(id)));
 let cart = load('cart', []).filter(l => byId.has(l.id) && byId.get(l.id).stock !== 0);
-const st = {cat:'', speed:'', size:'', sort:'new', q:'', fav:false, min:0, max:0, n:PAGE};
+const st = {cat:'', speed:'', size:'', sort:'new', q:'', fav:false, hand:false, min:0, max:0, n:PAGE};
 
 // Сроки: 31 декабря считаем от сегодняшней даты покупателя
 const now = new Date(), nyDays = now.getMonth() == 11 ? 31 - now.getDate() : 0;
@@ -45,7 +46,7 @@ function arrive(p) {
 const SPEED = {'':[tr('Любой срок'), () => true], fast:[tr('За 1–3 дня'), fast], ny:[tr('Успеет к Новому году'), p => p.days && p.days[1] <= nyDays], order:[tr('Под заказ'), p => !fast(p)]};
 if (nyDays < 3) delete SPEED.ny;
 
-const priceText = p => p.opts.some(o => o[1] && o[1] != p.price) ? tr('от {n}', {n:sum(p.price)}) : sum(p.price);
+const priceText = p => !p.price ? tr('Цена по запросу') : p.opts.some(o => o[1] && o[1] != p.price) ? tr('от {n}', {n:sum(p.price)}) : sum(p.price);
 const priceHtml = p => (p.old ? `<s>${sum(p.old)}</s> ` : '') + priceText(p);
 const out = p => p.stock === 0;
 const timeLeft = ms => { const s = Math.max(0, ms / 1000 | 0), d = s / 86400 | 0; return (d ? d + tr(' д ') : '') + [s / 3600 % 24, s / 60 % 60, s % 60].map(x => String(x | 0).padStart(2, '0')).join(':'); };
@@ -57,18 +58,20 @@ for (const p of ITEMS) {
   p.ru = p.name;
   if (LANG == 'uz') p.name = p.uz || UZ[p.ru] || p.ru;
   p.engrave ??= /деревян/i.test(p.ru + p.text);
-  p.find = norm(p.ru + ' ' + p.name + ' ' + CATS[p.cat] + ' ' + p.text);
+  // «Ручная работа»: свечи, букеты, картины, дерево и всё, где так написано
+  p.hand ??= p.cat == 'candles' || p.cat == 'flowers' || /картина/i.test(p.ru) || /деревян|ручн(ой|ая) работ|вручную|своими руками|хендмейд|hand[ -]?made/i.test(p.ru + ' ' + p.text);
+  p.find = norm(p.ru + ' ' + p.name + ' ' + CATS[p.cat] + ' ' + p.text + (p.hand ? ' ручная работа ' + tr('Ручная работа') : ''));
 }
 
 function result(skipCat) {
   const want = words(st.q);
-  const r = ITEMS.filter(p => (skipCat || !st.cat || p.cat == st.cat) && SPEED[st.speed][1](p) && (!st.size || p.sizes.includes(st.size)) && (!st.fav || fav.has(p.id)) && (!st.min || p.price >= st.min) && (!st.max || p.price <= st.max) && want.every(w => p.find.includes(w)));
-  const f = {new:(a, b) => b.post - a.post, low:(a, b) => a.price - b.price, high:(a, b) => b.price - a.price, fast:(a, b) => (a.days?.[1] ?? 99) - (b.days?.[1] ?? 99) || b.post - a.post}[st.sort];
+  const r = ITEMS.filter(p => (skipCat || !st.cat || p.cat == st.cat) && SPEED[st.speed][1](p) && (!st.size || p.sizes.includes(st.size)) && (!st.fav || fav.has(p.id)) && (!st.hand || p.hand) && (!st.min || p.price >= st.min) && (!st.max || p.price && p.price <= st.max) && want.every(w => p.find.includes(w)));
+  const f = {new:(a, b) => b.post - a.post, low:(a, b) => (a.price || 1e12) - (b.price || 1e12), high:(a, b) => b.price - a.price, fast:(a, b) => (a.days?.[1] ?? 99) - (b.days?.[1] ?? 99) || b.post - a.post}[st.sort];
   return r.sort(f);
 }
 const like = p => `<button class="like" data-like="${p.id}" aria-pressed="${fav.has(p.id)}" aria-label="${tr('В избранное')}: ${esc(p.name)}">${HEART}</button>`;
-const card = p => `<article class="card${out(p) ? ' out' : ''}"><a href="#p/${p.id}"><span class="pic"><img src="img/${p.post}_t.webp" alt="" loading="lazy" width="480" height="533">${tag(p)}</span><span class="price">${priceHtml(p)}</span><span class="name">${esc(p.name)}</span></a>${like(p)}<button type="button" class="buy" data-buy="${p.id}" aria-label="${tr('В корзину')}: ${esc(p.name)}, ${arrive(p)}">${BAG}${out(p) ? tr('Нет в наличии') : p.days ? tr('к {d}', {d:dm(addDays(p.days[1]))}) : tr('В корзину')}</button></article>`;
-const needsChoice = p => p.opts.length > 0 || p.sizes.length > 1 || p.ask || p.engrave || out(p) || p.cat == 'box';
+const card = p => `<article class="card${out(p) ? ' out' : ''}"><a href="#p/${p.id}"><span class="pic"><img src="img/${p.post}_t.webp" alt="" loading="lazy" width="480" height="533">${tag(p)}</span><span class="price">${priceHtml(p)}</span><span class="name">${esc(p.name)}</span></a>${like(p)}<button type="button" class="buy" data-buy="${p.id}" aria-label="${p.price ? tr('В корзину') : tr('Узнать цену')}: ${esc(p.name)}, ${arrive(p)}">${BAG}${out(p) ? tr('Нет в наличии') : !p.price ? tr('Узнать цену') : p.days ? tr('к {d}', {d:dm(addDays(p.days[1]))}) : tr('В корзину')}</button></article>`;
+const needsChoice = p => p.opts.length > 0 || p.sizes.length > 1 || p.ask || p.engrave || out(p) || p.cat == 'box' || !p.price;
 
 function draw() {
   const list = result(), pool = result(true);
@@ -99,14 +102,14 @@ let cur;
 function openItem(id) {
   const p = cur = byId.get(id); if (!p) return;
   const radios = (name, title, a, pics) => `<fieldset><legend>${title}</legend><div class="opts">${a.map((v, i) => `<label><input type="radio" name="${name}" value="${esc(v)}"${a.length == 1 ? ' checked' : ''}><span>${pics ? `<img src="img/${pics[i]}.webp" alt="">` : ''}${esc(tr(v))}</span></label>`).join('')}</div></fieldset>`;
-  $('item').innerHTML = `${X}<div class="gal"><img id="shot" src="img/${p.pics[0]}.webp" alt="${esc(p.name)}">${p.pics.length > 1 ? `<div class="th">${p.pics.map((s, i) => `<button data-shot="${s}" aria-pressed="${!i}" aria-label="${tr('Фото {n}', {n:i + 1})}"><img src="img/${s}.webp" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div>
+  $('item').innerHTML = `${X}<div class="gal"><img id="shot" src="img/${p.pics[0]}.webp" alt="${esc(p.name)}"><button type="button" class="zbtn" data-zoom aria-label="${tr('Увеличить фото')}">${LOUPE}</button>${p.pics.length > 1 ? `<div class="th">${p.pics.map((s, i) => `<button data-shot="${s}" aria-pressed="${!i}" aria-label="${tr('Фото {n}', {n:i + 1})}"><img src="img/${s}.webp" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div>
   <form class="inf" id="buy"><h2 id="iName">${esc(p.name)}</h2><div class="big" id="iPrice">${priceHtml(p)}</div>${p.old ? saleTag(p) : ''}
   <p class="arr ${fast(p) ? 'f' : ''}">${p.days ? tr('Привезём {d}, если заказать сегодня', {d:arrive(p)}) : tr('Срок доставки уточним при заказе')}</p>
   ${p.opts.length ? radios('opt', tr('Вариант'), p.opts.map(o => o[0]), new Set(p.opts.map(o => o[2])).size > 1 && p.opts.map(o => o[2])) : ''}${p.sizes.length ? radios('size', tr('Размер'), p.sizes) : ''}
   ${p.ask || p.cat == 'box' ? `<label><span class="lab">${p.cat == 'box' ? tr('Твой размер и любимый цвет') : tr('Пожелания по аромату и цвету')}</span><input class="fld" name="note" maxlength="120"></label>` : ''}
-  ${p.engrave ? `<label><span class="lab">${tr('Гравировка: имя или надпись, по желанию')}</span><input class="fld" name="engrave" maxlength="40"></label>` : ''}
+  ${p.engrave && p.price ? `<label><span class="lab">${tr('Гравировка: имя или надпись, по желанию')}</span><input class="fld" name="engrave" maxlength="40"></label>` : ''}
   <p class="err" id="err" role="alert" hidden></p>
-  <div class="act"><button class="btn"${out(p) ? ' disabled' : ''}>${out(p) ? tr('Нет в наличии') : tr('В корзину')}</button></div>
+  <div class="act">${p.price ? `<button class="btn"${out(p) ? ' disabled' : ''}>${out(p) ? tr('Нет в наличии') : tr('В корзину')}</button>` : `<a class="btn" href="https://t.me/${ADMIN}?text=${encodeURIComponent('Здравствуйте! Хочу узнать цену: ' + p.ru)}" target="_blank" rel="noopener">${tr('Узнать цену в Telegram')}</a>`}</div>
   <p class="src">${esc(p.text)}</p>${p.post < 1e6 ? `<a href="https://t.me/nice_shop34/${p.post}" target="_blank" rel="noopener">${tr('Пост в канале')}</a>` : ''}${similar(p)}</form>`;
   if (!$('item').open) $('item').showModal();
   $('item').scrollTop = 0;
@@ -119,7 +122,7 @@ $('item').addEventListener('change', e => {
 $('item').addEventListener('submit', e => {
   e.preventDefault();
   const f = new FormData(e.target), opt = f.get('opt') || '', size = f.get('size') || '', note = (f.get('note') || '').trim(), engrave = (f.get('engrave') || '').trim();
-  if (out(cur)) return;
+  if (out(cur) || !cur.price) return;
   const miss = [cur.opts.length && !opt && tr('вариант'), cur.sizes.length && !size && tr('размер')].filter(Boolean);
   if (miss.length) { $('err').textContent = tr('Выбери {x}', {x:miss.join(tr(' и '))}); $('err').hidden = false; return; }
   if (add({id:cur.id, opt, size, note, engrave})) $('item').close();
@@ -165,7 +168,7 @@ $('cart').addEventListener('click', async e => {
 });
 
 // Навигация: #p/ID открывает товар (такую ссылку можно кидать в канал), #s/запрос — страницу поиска
-let shown = '', home = {}, homeY = 0; // shown: '' главная, 's/запрос', 'c' каталог, 'c/раздел', 'fav'
+let shown = '', home = {}, homeY = 0; // shown: '' главная, 's/запрос', 'c' каталог, 'c/раздел', 'fav', 'hand'
 function view(v) {
   if (v === shown) return;
   if (!shown) { home = {cat:st.cat, speed:st.speed, size:st.size, min:st.min, max:st.max, n:st.n}; homeY = scrollY; }
@@ -175,12 +178,13 @@ function view(v) {
   document.body.className = !v ? '' : v == 'c' ? 'listing oncat' : inCat ? 'listing incat' : 'listing';
   $('catalog').hidden = v != 'c';
   $('res').hidden = !v || v == 'c';
-  $('resT').textContent = kind == 's' ? tr('Поиск: «{q}»', {q:arg}) : inCat ? CATS[arg] : v == 'fav' ? tr('Избранное') : '';
+  $('handPage').hidden = v != 'hand';
+  $('resT').textContent = kind == 's' ? tr('Поиск: «{q}»', {q:arg}) : inCat ? CATS[arg] : v == 'fav' ? tr('Избранное') : v == 'hand' ? tr('Ручная работа') : '';
   $('back').href = inCat ? '#c' : '#';
   $('back').textContent = inCat ? tr('← Каталог') : tr('← На главную');
   $('q').value = kind == 's' ? arg : '';
-  const clean = {cat:'', speed:'', size:'', q:'', fav:false, min:0, max:0};
-  set(!v ? {...home, q:'', fav:false} : kind == 's' ? {...clean, q:arg} : inCat ? {...clean, cat:arg} : {...clean, fav:v == 'fav'});
+  const clean = {cat:'', speed:'', size:'', q:'', fav:false, hand:false, min:0, max:0};
+  set(!v ? {...home, q:'', fav:false, hand:false} : kind == 's' ? {...clean, q:arg} : inCat ? {...clean, cat:arg} : {...clean, fav:v == 'fav', hand:v == 'hand'});
   $('size').value = st.size; $('min').value = st.min || ''; $('max').value = st.max || '';
   for (const t of $('tabs').children) t.classList.toggle('on', t.dataset.tab == (v ? kind : 'home'));
   scrollTo(0, v ? 0 : homeY);
@@ -196,11 +200,76 @@ function openProduct(id, opt) {
 function route() {
   let h = location.hash.slice(1);
   try { h = decodeURIComponent(h); } catch {}
+  if ($('zoom').open) $('zoom').close(); // «Назад» в браузере
   const m = h.match(/^p\/(\d+)$/);
   if (m) { const id = +m[1]; if (byId.has(id) && !($('item').open && cur.id == id)) openItem(id); return; }
   if ($('item').open) $('item').close();
-  view(h == 'c' || h == 'fav' || (h.startsWith('c/') && Object.hasOwn(CATS, h.slice(2))) || (h.startsWith('s/') && h.slice(2).trim()) ? h : '');
+  view(h == 'c' || h == 'fav' || h == 'hand' || (h.startsWith('c/') && Object.hasOwn(CATS, h.slice(2))) || (h.startsWith('s/') && h.slice(2).trim()) ? h : '');
 }
+// Фото крупно: на весь экран; тап, щипок или колесо приближают, свайп и стрелки листают
+const zm = {list:[], i:0, s:1, x:0, y:0}, stage = $('zstage'), big = $('zimg'), fingers = new Map();
+let down, pinch;
+function zoomDraw() {
+  const mx = Math.max(0, (big.offsetWidth * zm.s - stage.clientWidth) / 2), my = Math.max(0, (big.offsetHeight * zm.s - stage.clientHeight) / 2);
+  zm.x = Math.max(-mx, Math.min(mx, zm.x)); zm.y = Math.max(-my, Math.min(my, zm.y)); // фото нельзя утащить за край
+  big.style.transform = `translate(${zm.x}px, ${zm.y}px) scale(${zm.s})`;
+  stage.classList.toggle('in', zm.s > 1);
+}
+function zoomTo(s, cx = stage.clientWidth / 2, cy = stage.clientHeight / 2) { // точка под пальцем остаётся на месте
+  const px = cx - stage.clientWidth / 2, py = cy - stage.clientHeight / 2, next = Math.max(1, Math.min(4, s)), k = next / zm.s;
+  Object.assign(zm, {s:next, x:px - (px - zm.x) * k, y:py - (py - zm.y) * k});
+  zoomDraw();
+}
+function zoomShow(i) {
+  zm.i = (i + zm.list.length) % zm.list.length;
+  Object.assign(zm, {s:1, x:0, y:0});
+  big.src = `img/${zm.list[zm.i]}.webp`;
+  big.alt = cur.name;
+  zoomDraw();
+  $('zcount').textContent = `${zm.i + 1} / ${zm.list.length}`;
+}
+function zoomOpen() {
+  zm.list = cur.pics;
+  for (const el of $('zoom').querySelectorAll('.znav, .zcount')) el.hidden = zm.list.length < 2;
+  $('zoom').showModal();
+  zoomShow(Math.max(0, zm.list.indexOf($('shot').getAttribute('src').slice(4, -5))));
+}
+const span = () => { const [a, b] = [...fingers.values()]; return {d:Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x:(a.clientX + b.clientX) / 2, y:(a.clientY + b.clientY) / 2}; };
+stage.onpointerdown = e => {
+  if (e.button > 0) return;
+  stage.setPointerCapture(e.pointerId);
+  if (!fingers.size) down = {x:e.clientX, y:e.clientY};
+  fingers.set(e.pointerId, e);
+  if (fingers.size == 2) { pinch = span().d; down.moved = down.multi = true; }
+};
+stage.onpointermove = e => {
+  const was = fingers.get(e.pointerId); if (!was) return;
+  fingers.set(e.pointerId, e);
+  if (fingers.size == 2) { const two = span(); zoomTo(zm.s * two.d / pinch, two.x, two.y); pinch = two.d; return; }
+  if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) down.moved = true;
+  if (zm.s > 1) { zm.x += e.clientX - was.clientX; zm.y += e.clientY - was.clientY; zoomDraw(); }
+};
+stage.onpointerup = e => {
+  if (!fingers.delete(e.pointerId) || fingers.size) return;
+  const dx = e.clientX - down.x, dy = e.clientY - down.y;
+  if (!down.multi && zm.s == 1 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { if (zm.list.length > 1) zoomShow(zm.i + (dx < 0 ? 1 : -1)); return; }
+  if (down.moved) return;
+  const r = big.getBoundingClientRect(); // тап мимо фото закрывает
+  if (zm.s == 1 && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) return $('zoom').close();
+  zoomTo(zm.s > 1 ? 1 : 2.5, e.clientX, e.clientY);
+};
+stage.onpointercancel = e => fingers.delete(e.pointerId);
+stage.addEventListener('wheel', e => { e.preventDefault(); zoomTo(zm.s * Math.exp(-e.deltaY / (e.ctrlKey ? 100 : 500)), e.clientX, e.clientY); }, {passive:false});
+$('zoom').addEventListener('keydown', e => {
+  if (e.key == 'ArrowLeft' || e.key == 'ArrowRight') { e.preventDefault(); if (zm.list.length > 1) zoomShow(zm.i + (e.key == 'ArrowRight' ? 1 : -1)); }
+  if (e.key == '+' || e.key == '=') zoomTo(zm.s * 1.4);
+  if (e.key == '-') zoomTo(zm.s / 1.4);
+});
+$('zoom').addEventListener('click', e => { const b = e.target.closest('[data-close], [data-z]'); if (b) b.dataset.z ? zoomShow(zm.i + +b.dataset.z) : $('zoom').close(); });
+// после закрытия в карточке остаётся то фото, на котором остановились
+$('zoom').addEventListener('close', () => { fingers.clear(); $('item').querySelector(`[data-shot="${zm.list[zm.i]}"]`)?.click(); });
+$('item').addEventListener('click', e => { if (e.target.id == 'shot' || e.target.closest('[data-zoom]')) zoomOpen(); });
+
 // крестик и Esc делают шаг назад, чтобы кнопка «Назад» в браузере не застревала на товаре
 $('item').addEventListener('close', () => { if (!location.hash.startsWith('#p/')) return; history.state?.item ? history.back() : history.replaceState(null, '', location.pathname + location.search); });
 addEventListener('hashchange', route);
@@ -271,7 +340,14 @@ const bx = ITEMS.filter(p => p.cat == 'box');
 $('boxes').hidden = !bx.length;
 if (bx.length) $('boxes').innerHTML = `<div><h2>${tr('Секретные боксы')}</h2><p>${tr('Выбираешь только сумму, остальное узнаёшь при открытии. Собираем под твой размер одежды и любимый цвет.')}</p><div class="bx">${bx.flatMap(p => p.opts.map(o => `<button data-open="${p.id}" data-opt="${esc(o[0])}"><span>${esc(p.opts.length > 1 ? p.name : p.name.replace(/^Секретный бокс | sirli boksi$/, ''))}</span><span>${sum(o[1] || p.price)}</span></button>`)).join('')}</div></div><img src="img/${bx.find(p => p.opts.length > 1)?.pics[0] || bx[0].pics[0]}.webp" alt="${tr('Коробки с подарками')}" loading="lazy">`;
 $('give').hidden = now >= new Date(2027, 0, 5);
-$('tiles').innerHTML = Object.entries(CATS).map(([k, v]) => { const a = ITEMS.filter(p => p.cat == k); return a.length ? `<a class="tile" href="#c/${k}"><img src="img/${a[0].post}_t.webp" alt="" loading="lazy"><b>${v}</b><small>${count(a.length)}</small></a>` : ''; }).join('');
+const hm = ITEMS.filter(p => p.hand), first = test => hm.find(test);
+$('handBanner').hidden = !hm.length;
+$('handPics').innerHTML = [first(p => p.cat == 'candles'), first(p => p.cat == 'flowers'), first(p => /картина/i.test(p.ru))].filter(Boolean).map(p => `<button type="button" data-open="${p.id}"><img src="img/${p.post}_t.webp" alt="${esc(p.name)}" loading="lazy"></button>`).join('');
+// заказ своего изделия: то же сообщение в Telegram, что и из корзины
+const wishLink = () => { $('wishSend').href = `https://t.me/${ADMIN}?text=${encodeURIComponent('Здравствуйте! Хочу заказать изделие ручной работы:\n' + $('wish').value.trim())}`; };
+$('wish').oninput = wishLink; wishLink();
+$('wishSend').onclick = e => { if ($('wish').value.trim()) return; e.preventDefault(); toast(tr('Напиши, что сделать')); $('wish').focus(); };
+$('tiles').innerHTML = (hm.length ? `<a class="tile hm" href="#hand"><img src="img/${(first(p => p.cat == 'flowers') || hm[0]).post}_t.webp" alt="" loading="lazy"><b>${tr('Ручная работа')}</b><small>${count(hm.length)}</small></a>` : '') + Object.entries(CATS).map(([k, v]) => { const a = ITEMS.filter(p => p.cat == k); return a.length ? `<a class="tile" href="#c/${k}"><img src="img/${a[0].post}_t.webp" alt="" loading="lazy"><b>${v}</b><small>${count(a.length)}</small></a>` : ''; }).join('');
 // Крутилка образов: три барабана, понравившееся можно закрепить
 const SLOTS = [
   {title:tr('верх'), test:p => p.cat == 'tops' || p.cat == 'outer'},
