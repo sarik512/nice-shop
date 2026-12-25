@@ -11,14 +11,18 @@
 <meta name="theme-color" content="#1e5540">
 <link rel="icon" href="brand/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/unb-cyr.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=be327dac">
+<link rel="stylesheet" href="style.css?v=49d4502d">
 </head>
 <body>
 <header class="top">
   <a class="brand" href="#" aria-label="Nice Shop, на главную"><img src="brand/logo-header.svg" alt=""></a>
-  <label class="search"><span class="sr">Поиск по товарам</span>
+  <a class="catbtn" href="#c"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>Каталог</a>
+  <form class="search" id="search" role="search"><label class="sr" for="q">Поиск по товарам</label>
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
-    <input id="q" type="search" placeholder="Свитер, свеча, маска…" autocomplete="off"></label>
+    <input id="q" type="search" placeholder="Свитер, свеча, маска…" autocomplete="off" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-controls="sug" aria-expanded="false">
+    <button class="go">Найти</button>
+    <div class="sug" id="sug" role="listbox" aria-label="Подсказки" hidden></div></form>
+  <button type="button" class="lang" id="lang">UZ</button>
   <button class="ico" id="favBtn" aria-pressed="false" aria-label="Избранное"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20Z"/></svg><b id="favN" hidden></b></button>
   <button class="ico" id="cartBtn" aria-label="Корзина"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/></svg><b id="cartN" hidden></b></button>
 </header>
@@ -51,10 +55,14 @@
   </div>
 </section>
 
+<section class="cat-page" id="catalog" hidden><h2>Каталог</h2><div class="tiles" id="tiles"></div></section>
+
 <section class="shop" id="shop">
+  <div class="res" id="res" hidden><a class="back" id="back" href="#">← На главную</a><h2 id="resT"></h2></div>
   <nav class="cats" id="cats" aria-label="Категории"></nav>
   <div class="bar">
     <div class="seg" id="seg" role="group" aria-label="Срок доставки"></div>
+    <div class="range"><input id="min" type="number" inputmode="numeric" min="0" step="10000" placeholder="Цена от" aria-label="Цена от, сум"><input id="max" type="number" inputmode="numeric" min="0" step="10000" placeholder="до" aria-label="Цена до, сум"></div>
     <div class="sel"><label class="sr" for="size">Размер</label><select id="size"></select>
     <label class="sr" for="sort">Сортировка</label><select id="sort"><option value="new">Сначала новые</option><option value="fast">Сначала быстрые</option><option value="low">Сначала дешевле</option><option value="high">Сначала дороже</option></select></div>
   </div>
@@ -88,10 +96,18 @@
   <nav><a href="https://t.me/nice_shop34" target="_blank" rel="noopener">Канал</a><a href="https://t.me/niceshop_otziv" target="_blank" rel="noopener">Отзывы</a><a href="https://t.me/axi_niice" target="_blank" rel="noopener">Написать администратору</a></nav>
 </footer>
 
+<nav class="tabbar" id="tabs" aria-label="Разделы">
+  <a href="#" data-tab="home" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>Главная</a>
+  <a href="#c" data-tab="c"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>Каталог</a>
+  <a href="#fav" data-tab="fav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20Z"/></svg>Избранное<b id="favN2" hidden></b></a>
+  <button type="button" data-tab="cart" id="cartTab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/></svg>Корзина<b id="cartN2" hidden></b></button>
+</nav>
+
 <dialog id="item" class="item" aria-labelledby="iName"></dialog>
 <dialog id="cart" class="cart" aria-labelledby="cName"></dialog>
 <div class="toast" id="toast" role="status"></div>
 <script src="data.js?v=1b2f2f18"></script>
-<script src="app.js?v=6eb8a5a3"></script>
+<script src="uz.js?v=793d898d"></script>
+<script src="app.js?v=54cc5d32"></script>
 </body>
 </html>
