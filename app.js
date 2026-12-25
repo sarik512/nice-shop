@@ -98,11 +98,11 @@ function similar(p) {
 let cur;
 function openItem(id) {
   const p = cur = byId.get(id); if (!p) return;
-  const radios = (name, title, a) => `<fieldset><legend>${title}</legend><div class="opts">${a.map(v => `<label><input type="radio" name="${name}" value="${esc(v)}"${a.length == 1 ? ' checked' : ''}><span>${esc(tr(v))}</span></label>`).join('')}</div></fieldset>`;
+  const radios = (name, title, a, pics) => `<fieldset><legend>${title}</legend><div class="opts">${a.map((v, i) => `<label><input type="radio" name="${name}" value="${esc(v)}"${a.length == 1 ? ' checked' : ''}><span>${pics ? `<img src="img/${pics[i]}.webp" alt="">` : ''}${esc(tr(v))}</span></label>`).join('')}</div></fieldset>`;
   $('item').innerHTML = `${X}<div class="gal"><img id="shot" src="img/${p.pics[0]}.webp" alt="${esc(p.name)}">${p.pics.length > 1 ? `<div class="th">${p.pics.map((s, i) => `<button data-shot="${s}" aria-pressed="${!i}" aria-label="${tr('Фото {n}', {n:i + 1})}"><img src="img/${s}.webp" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div>
   <form class="inf" id="buy"><h2 id="iName">${esc(p.name)}</h2><div class="big" id="iPrice">${priceHtml(p)}</div>${p.old ? saleTag(p) : ''}
   <p class="arr ${fast(p) ? 'f' : ''}">${p.days ? tr('Привезём {d}, если заказать сегодня', {d:arrive(p)}) : tr('Срок доставки уточним при заказе')}</p>
-  ${p.opts.length ? radios('opt', tr('Вариант'), p.opts.map(o => o[0])) : ''}${p.sizes.length ? radios('size', tr('Размер'), p.sizes) : ''}
+  ${p.opts.length ? radios('opt', tr('Вариант'), p.opts.map(o => o[0]), new Set(p.opts.map(o => o[2])).size > 1 && p.opts.map(o => o[2])) : ''}${p.sizes.length ? radios('size', tr('Размер'), p.sizes) : ''}
   ${p.ask || p.cat == 'box' ? `<label><span class="lab">${p.cat == 'box' ? tr('Твой размер и любимый цвет') : tr('Пожелания по аромату и цвету')}</span><input class="fld" name="note" maxlength="120"></label>` : ''}
   ${p.engrave ? `<label><span class="lab">${tr('Гравировка: имя или надпись, по желанию')}</span><input class="fld" name="engrave" maxlength="40"></label>` : ''}
   <p class="err" id="err" role="alert" hidden></p>
@@ -114,7 +114,7 @@ function openItem(id) {
 }
 $('item').addEventListener('change', e => {
   $('err').hidden = true;
-  if (e.target.name == 'opt') { const o = cur.opts.find(o => o[0] == e.target.value); $('iPrice').textContent = sum(o[1] || cur.price); }
+  if (e.target.name == 'opt') { const o = cur.opts.find(o => o[0] == e.target.value); $('iPrice').textContent = sum(o[1] || cur.price); $('item').querySelector(`[data-shot="${o[2]}"]`)?.click(); }
 });
 $('item').addEventListener('submit', e => {
   e.preventDefault();
