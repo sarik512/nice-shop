@@ -501,4 +501,16 @@ window.UZ={
 "Сытого года":"Mushukcha",
 "Модель 1":"1-model",
 "Модель 2":"2-model",
-"Модель 3":"3-model"};
+"Модель 3":"3-model",
+"Новости":"Yangiliklar",
+"Предыдущая новость":"Oldingi yangilik",
+"Следующая новость":"Keyingi yangilik",
+"Эти вещи уже в Ташкенте. Закажи до 28 декабря.":"Bu buyumlar Toshkentda. 28-dekabrgacha buyurtma bering.",
+"Выбрать подарок":"Sovg‘a tanlash",
+"Картина 50×70, бокс-сюрприз и Telegram Premium на год.":"50×70 rasm, syurpriz boks va bir yillik Telegram Premium.",
+"Как участвовать":"Qanday qatnashiladi",
+"Новинки в магазине":"Do‘kondagi yangiliklar",
+"Кольца, кулоны, брелоки и носки на подарок.":"Sovg‘a uchun uzuklar, kulonlar, breloklar va paypoqlar.",
+"Выбираешь только сумму, остальное сюрприз.":"Faqat summani tanlaysiz, qolgani syurpriz.",
+"Выбрать бокс":"Boks tanlash",
+"Баннер {n}":"{n}-banner"};

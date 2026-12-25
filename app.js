@@ -66,8 +66,8 @@ for (const p of ITEMS) {
 function result(skipCat) {
   const want = words(st.q);
   const r = ITEMS.filter(p => (skipCat || !st.cat || p.cat == st.cat) && SPEED[st.speed][1](p) && (!st.size || p.sizes.includes(st.size)) && (!st.fav || fav.has(p.id)) && (!st.hand || p.hand) && (!st.min || p.price >= st.min) && (!st.max || p.price && p.price <= st.max) && want.every(w => p.find.includes(w)));
-  const f = {new:(a, b) => b.post - a.post, low:(a, b) => (a.price || 1e12) - (b.price || 1e12), high:(a, b) => b.price - a.price, fast:(a, b) => (a.days?.[1] ?? 99) - (b.days?.[1] ?? 99) || b.post - a.post}[st.sort];
-  return r.sort(f);
+  const f = {new:(a, b) => b.post - a.post, low:(a, b) => a.price - b.price, high:(a, b) => b.price - a.price, fast:(a, b) => (a.days?.[1] ?? 99) - (b.days?.[1] ?? 99) || b.post - a.post}[st.sort];
+  return r.sort((a, b) => !a.price - !b.price || f(a, b));  // «цена по запросу» всегда в конце
 }
 const like = p => `<button class="like" data-like="${p.id}" aria-pressed="${fav.has(p.id)}" aria-label="${tr('В избранное')}: ${esc(p.name)}">${HEART}</button>`;
 const card = p => `<article class="card${out(p) ? ' out' : ''}"><a href="#p/${p.id}"><span class="pic"><img src="img/${p.post}_t.webp" alt="" loading="lazy" width="480" height="533">${tag(p)}</span><span class="price">${priceHtml(p)}</span><span class="name">${esc(p.name)}</span></a>${like(p)}<button type="button" class="buy" data-buy="${p.id}" aria-label="${p.price ? tr('В корзину') : tr('Узнать цену')}: ${esc(p.name)}, ${arrive(p)}">${BAG}${out(p) ? tr('Нет в наличии') : !p.price ? tr('Узнать цену') : p.days ? tr('к {d}', {d:dm(addDays(p.days[1]))}) : tr('В корзину')}</button></article>`;
@@ -282,6 +282,7 @@ document.addEventListener('click', e => {
   if (t.classList.contains('brand') || d.tab == 'home') homeY = 0;
   if ('cat' in d) { const x = $('cats').scrollLeft; set({cat:d.cat}); $('cats').scrollLeft = x; }
   if ('speed' in d) set({speed:d.speed});
+  if ('fresh' in d) $('sort').value = st.sort = 'new';
   if ('reset' in d) { $('size').value = $('min').value = $('max').value = ''; set({speed:'', size:'', min:0, max:0, ...(shown.startsWith('c/') ? {} : {cat:''})}); }
   if (d.like) { const id = +d.like; fav.has(id) ? fav.delete(id) : fav.add(id); save('fav', [...fav]); t.setAttribute('aria-pressed', fav.has(id)); badge(); if (st.fav) draw(); }
   if (d.open) openProduct(+d.open, d.opt);
@@ -347,6 +348,33 @@ $('handPics').innerHTML = [first(p => p.cat == 'candles'), first(p => p.cat == '
 const wishLink = () => { $('wishSend').href = `https://t.me/${ADMIN}?text=${encodeURIComponent('Здравствуйте! Хочу заказать изделие ручной работы:\n' + $('wish').value.trim())}`; };
 $('wish').oninput = wishLink; wishLink();
 $('wishSend').onclick = e => { if ($('wish').value.trim()) return; e.preventDefault(); toast(tr('Напиши, что сделать')); $('wish').focus(); };
+
+// Баннеры с новостями на главной. Чтобы добавить или убрать новость, меняй этот список.
+const fresh = ITEMS.filter(p => p.price && !out(p)).sort((a, b) => b.post - a.post);
+const gift = cat => ITEMS.find(p => p.cat == cat && fast(p) && !out(p));
+const NEWS = [
+  SPEED.ny && {tone:'green', title:tr('Успеет к Новому году'), text:tr('Эти вещи уже в Ташкенте. Закажи до 28 декабря.'), btn:tr('Выбрать подарок'), href:'#shop', data:'data-speed="fast" data-cat=""', pics:[gift('candles'), gift('flowers') || gift('home')]},
+  now < new Date(2027, 0, 5) && {tone:'tan', title:tr('Розыгрыш до 4 января'), text:tr('Картина 50×70, бокс-сюрприз и Telegram Premium на год.'), btn:tr('Как участвовать'), href:'#give', pics:[byId.get(2000643), bx[1] || bx[0]]},
+  {tone:'cream', title:tr('Новинки в магазине'), text:tr('Кольца, кулоны, брелоки и носки на подарок.'), btn:tr('Смотреть'), href:'#shop', data:'data-reset data-fresh', pics:fresh.slice(0, 2)},
+  bx.length && {tone:'ink', title:tr('Секретный бокс'), text:tr('Выбираешь только сумму, остальное сюрприз.'), btn:tr('Выбрать бокс'), href:'#boxes', pics:bx.slice(0, 2)},
+].filter(Boolean);
+const track = $('slides');
+track.innerHTML = NEWS.map((n, i) => `<a class="slide ${n.tone}" href="${n.href}" ${n.data || ''}><div><h2>${n.title}</h2><p>${n.text}</p><span class="btn">${n.btn}</span></div><div class="pics">${n.pics.filter(Boolean).map(p => `<img src="img/${p.post}_t.webp" alt=""${i ? ' loading="lazy"' : ''}>`).join('')}</div></a>`).join('');
+$('newsDots').innerHTML = NEWS.map((_, i) => `<button type="button" aria-label="${tr('Баннер {n}', {n:i + 1})}"></button>`).join('');
+const step = () => track.children[1] ? track.children[1].offsetLeft - track.children[0].offsetLeft : 1;
+const at = () => Math.round(track.scrollLeft / (step() || 1));
+const go = i => track.scrollTo({left:(i + NEWS.length) % NEWS.length * step(), behavior:calm() ? 'auto' : 'smooth'});
+const mark = () => [...$('newsDots').children].forEach((b, i) => b.setAttribute('aria-current', i == at()));
+track.onscroll = mark; mark();
+$('newsDots').onclick = e => { const i = [...$('newsDots').children].indexOf(e.target); if (i >= 0) go(i); };
+$('newsPrev').onclick = () => go(at() - 1);
+$('newsNext').onclick = () => go(at() + 1);
+// сами листаются раз в 5 секунд, но не пока на них смотрят пальцем или мышью
+let hold = 0;
+$('news').addEventListener('pointerdown', () => hold = Date.now() + 12000);
+setInterval(() => {
+  if (!shown && !document.hidden && Date.now() > hold && !$('news').matches(':hover, :focus-within') && !document.querySelector('dialog[open]')) go(at() + 1);
+}, 5000);
 $('tiles').innerHTML = (hm.length ? `<a class="tile hm" href="#hand"><img src="img/${(first(p => p.cat == 'flowers') || hm[0]).post}_t.webp" alt="" loading="lazy"><b>${tr('Ручная работа')}</b><small>${count(hm.length)}</small></a>` : '') + Object.entries(CATS).map(([k, v]) => { const a = ITEMS.filter(p => p.cat == k); return a.length ? `<a class="tile" href="#c/${k}"><img src="img/${a[0].post}_t.webp" alt="" loading="lazy"><b>${v}</b><small>${count(a.length)}</small></a>` : ''; }).join('');
 // Крутилка образов: три барабана, понравившееся можно закрепить
 const SLOTS = [
