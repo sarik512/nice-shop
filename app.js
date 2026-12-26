@@ -13,7 +13,7 @@ const plural = (n, a, b, c) => n % 10 == 1 && n % 100 != 11 ? a : n % 10 > 1 && 
 const LANG = window.UZ && load('lang', 'ru') == 'uz' ? 'uz' : 'ru';
 const tr = (s, v) => { let r = LANG == 'uz' && UZ[s] || s; for (const k in v) r = r.replace(`{${k}}`, v[k]); return r; };
 const count = n => LANG == 'uz' ? `${n} ta mahsulot` : `${n} ${plural(n, 'товар', 'товара', 'товаров')}`;
-const hooks = {item:[], cart:[], change:[]}; // сюда подключается account.js, когда сайт открыт через сервер
+const hooks = {item:[], cart:[], change:[], store:[]}; // сюда подключается account.js, когда сайт открыт через сервер
 for (const k in CATS) CATS[k] = tr(CATS[k]);
 if (LANG == 'uz') {
   document.documentElement.lang = 'uz';
@@ -27,6 +27,8 @@ const X = '<button class="x" data-close aria-label="Закрыть"><svg viewBox
 const LOUPE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M8 10.5h5M10.5 8v5"/></svg>';
 const BAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/></svg>';
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20Z"/></svg>';
+// Отзывы покупателей из канала t.me/niceshop_otziv: [пост, раздел, что купили, высота фото]. Имена и аватарки на снимках обрезаны.
+const OTZIV = [['124', 'acc', 'Обвесы', 514], ['123', 'box', 'Секретный бокс', 300], ['122', 'candles', 'Свеча', 442], ['125', '', 'Заказ', 180], ['118', '', 'Подарок сестре', 92], ['117', 'cozy', 'Кроссовки', 542], ['108', 'tops', 'Кофты', 308], ['107', 'bags', 'Рюкзак', 464], ['106', 'bags', 'Сумка', 414], ['105', 'bags', 'Шоппер', 423], ['103', 'cozy', 'Туфли', 460], ['102', 'bags', 'Сумка', 418], ['101', 'bags', 'Сумка', 282], ['100', 'cozy', 'Туфли', 486]];
 
 let fav = new Set(load('fav', []).filter(id => byId.has(id)));
 let cart = load('cart', []).filter(l => byId.has(l.id) && byId.get(l.id).stock !== 0);
@@ -91,41 +93,50 @@ function badge() {
 const set = o => { Object.assign(st, {n:PAGE}, o); draw(); };
 let tt; const toast = s => { $('toast').textContent = s; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2200); };
 
-// Похожие: тот же раздел, ближайшие по цене
-function similar(p) {
-  const a = p.cat == 'box' ? [] : ITEMS.filter(x => x.cat == p.cat && x.id != p.id && !out(x)).sort((x, y) => Math.abs(x.price - p.price) - Math.abs(y.price - p.price)).slice(0, 8);
-  return a.length ? `<div class="sim"><h3>${tr('Похожие товары')}</h3><div>${a.map(x => `<button type="button" data-open="${x.id}"><img src="img/${x.post}_t.webp" alt="" loading="lazy"><b>${priceText(x)}</b><span>${esc(x.name)}</span></button>`).join('')}</div></div>` : '';
-}
-
-// Карточка товара
+// Страница товара
 let cur;
-function openItem(id) {
-  const p = cur = byId.get(id); if (!p) return;
+const near = p => ITEMS.filter(x => x.cat == p.cat && x.id != p.id && !out(x)).sort((x, y) => Math.abs(x.price - p.price) - Math.abs(y.price - p.price)).slice(0, 12);
+const otz = list => list.map(([post, , what, h]) => `<figure><button type="button" data-otz="${post}" aria-label="${tr('Отзыв покупателя: {s}', {s:tr(what)})}"><img src="img/otziv-${post}.webp" alt="" loading="lazy" width="369" height="${h}"></button><figcaption>${tr(what)}</figcaption></figure>`).join('');
+function drawProduct(p) {
+  cur = p;
   const radios = (name, title, a, pics) => `<fieldset><legend>${title}</legend><div class="opts">${a.map((v, i) => `<label><input type="radio" name="${name}" value="${esc(v)}"${a.length == 1 ? ' checked' : ''}><span>${pics ? `<img src="img/${pics[i]}.webp" alt="">` : ''}${esc(tr(v))}</span></label>`).join('')}</div></fieldset>`;
-  $('item').innerHTML = `${X}<div class="gal"><img id="shot" src="img/${p.pics[0]}.webp" alt="${esc(p.name)}"><button type="button" class="zbtn" data-zoom aria-label="${tr('Увеличить фото')}">${LOUPE}</button>${p.pics.length > 1 ? `<div class="th">${p.pics.map((s, i) => `<button data-shot="${s}" aria-pressed="${!i}" aria-label="${tr('Фото {n}', {n:i + 1})}"><img src="img/${s}.webp" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div>
-  <form class="inf" id="buy"><h2 id="iName">${esc(p.name)}</h2><div class="big" id="iPrice">${priceHtml(p)}</div>${p.old ? saleTag(p) : ''}
+  const sim = near(p), seen = [...OTZIV].sort((a, b) => (b[1] == p.cat) - (a[1] == p.cat)).slice(0, 8); // сначала отзывы о похожем
+  $('product').innerHTML = `<nav class="crumbs" aria-label="${tr('Путь по сайту')}"><button type="button" class="back" data-back="c/${p.cat}">${tr('← Назад')}</button><a href="#">${tr('Главная')}</a><a href="#c/${p.cat}">${CATS[p.cat]}</a></nav>
+  <div class="pd"><div class="gal"><img id="shot" src="img/${p.pics[0]}.webp" alt="${esc(p.name)}"><button type="button" class="zbtn" data-zoom aria-label="${tr('Увеличить фото')}">${LOUPE}</button>${like(p)}${p.pics.length > 1 ? `<div class="th">${p.pics.map((s, i) => `<button type="button" data-shot="${s}" aria-pressed="${!i}" aria-label="${tr('Фото {n}', {n:i + 1})}"><img src="img/${s}.webp" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div>
+  <form class="inf" id="buy"><h1 id="iName">${esc(p.name)}</h1><div class="big" id="iPrice">${priceHtml(p)}</div>${p.old ? saleTag(p) : ''}
   <p class="arr ${fast(p) ? 'f' : ''}">${p.days ? tr('Привезём {d}, если заказать сегодня', {d:arrive(p)}) : tr('Срок доставки уточним при заказе')}</p>
   ${p.opts.length ? radios('opt', tr('Вариант'), p.opts.map(o => o[0]), new Set(p.opts.map(o => o[2])).size > 1 && p.opts.map(o => o[2])) : ''}${p.sizes.length ? radios('size', tr('Размер'), p.sizes) : ''}
   ${p.ask || p.cat == 'box' ? `<label><span class="lab">${p.cat == 'box' ? tr('Твой размер и любимый цвет') : tr('Пожелания по аромату и цвету')}</span><input class="fld" name="note" maxlength="120"></label>` : ''}
   ${p.engrave && p.price ? `<label><span class="lab">${tr('Гравировка: имя или надпись, по желанию')}</span><input class="fld" name="engrave" maxlength="40"></label>` : ''}
   <p class="err" id="err" role="alert" hidden></p>
-  <div class="act">${p.price ? `<button class="btn"${out(p) ? ' disabled' : ''}>${out(p) ? tr('Нет в наличии') : tr('В корзину')}</button>` : `<a class="btn" href="https://t.me/${ADMIN}?text=${encodeURIComponent('Здравствуйте! Хочу узнать цену: ' + p.ru)}" target="_blank" rel="noopener">${tr('Узнать цену в Telegram')}</a>`}</div>
-  <p class="src">${esc(p.text)}</p>${p.post < 1e6 ? `<a href="https://t.me/nice_shop34/${p.post}" target="_blank" rel="noopener">${tr('Пост в канале')}</a>` : ''}${similar(p)}</form>`;
-  if (!$('item').open) $('item').showModal();
-  $('item').scrollTop = 0;
+  <div class="act"><b class="act-price">${priceText(p)}</b>${p.price ? `<button class="btn"${out(p) ? ' disabled' : ''}>${out(p) ? tr('Нет в наличии') : tr('В корзину')}</button>` : `<a class="btn" href="https://t.me/${ADMIN}?text=${encodeURIComponent('Здравствуйте! Хочу узнать цену: ' + p.ru)}" target="_blank" rel="noopener">${tr('Узнать цену в Telegram')}</a>`}</div>
+  <a class="seller" href="#store"><img src="brand/avatar.png" alt="" width="44" height="44"><span><small>${tr('Продавец')}</small><b>Nice Shop</b><small>${tr('Перейти в магазин')} · ${count(ITEMS.length)}</small></span></a>
+  <ul class="terms"><li><b>${tr('Доставка')}.</b> ${tr('Яндекс Такси, почта BTS по Узбекистану или самовывоз с Юнусабада.')}</li><li><b>${tr('Оплата')}.</b> ${tr('Предоплата 70–100%.')}</li><li><b>${tr('Возврат')}.</b> ${tr('Возврата и обмена нет, кроме брака. Перед заказом сверь размер.')}</li></ul></form></div>
+  <section><h2>${tr('Описание')}</h2><p class="src">${esc(p.text)}</p>${p.post < 1e6 ? `<a class="more-link" href="https://t.me/nice_shop34/${p.post}" target="_blank" rel="noopener">${tr('Пост в канале')}</a>` : ''}</section>
+  <div class="rev" id="rev" hidden></div>
+  <section><h2>${tr('Отзывы о магазине')}</h2><div class="otz-row">${otz(seen)}</div><a class="more-link" href="#store/reviews">${tr('Все отзывы')} ›</a></section>
+  ${sim.length ? `<section><h2>${tr('Похожие товары')}</h2><div class="grid">${sim.map(card).join('')}</div></section>` : ''}`;
   for (const f of hooks.item) f(p);
 }
-$('item').addEventListener('change', e => {
+$('product').addEventListener('change', e => {
   $('err').hidden = true;
-  if (e.target.name == 'opt') { const o = cur.opts.find(o => o[0] == e.target.value); $('iPrice').textContent = sum(o[1] || cur.price); $('item').querySelector(`[data-shot="${o[2]}"]`)?.click(); }
+  const b = $('product').querySelector('.act [data-cart]'); // выбрал другое — кнопка снова кладёт в корзину
+  if (b) { b.textContent = tr('В корзину'); b.type = 'submit'; delete b.dataset.cart; }
+  if (e.target.name == 'opt') {
+    const o = cur.opts.find(o => o[0] == e.target.value), price = sum(o[1] || cur.price), bar = $('product').querySelector('.act-price');
+    $('iPrice').textContent = price; if (bar) bar.textContent = price;
+    $('product').querySelector(`[data-shot="${o[2]}"]`)?.click();
+  }
 });
-$('item').addEventListener('submit', e => {
+$('product').addEventListener('submit', e => {
   e.preventDefault();
   const f = new FormData(e.target), opt = f.get('opt') || '', size = f.get('size') || '', note = (f.get('note') || '').trim(), engrave = (f.get('engrave') || '').trim();
   if (out(cur) || !cur.price) return;
   const miss = [cur.opts.length && !opt && tr('вариант'), cur.sizes.length && !size && tr('размер')].filter(Boolean);
-  if (miss.length) { $('err').textContent = tr('Выбери {x}', {x:miss.join(tr(' и '))}); $('err').hidden = false; return; }
-  if (add({id:cur.id, opt, size, note, engrave})) $('item').close();
+  if (miss.length) { $('err').textContent = tr('Выбери {x}', {x:miss.join(tr(' и '))}); $('err').hidden = false; toast($('err').textContent); return; }
+  if (!add({id:cur.id, opt, size, note, engrave})) return;
+  const b = e.target.querySelector('.act .btn');
+  b.textContent = tr('Добавлено. Открыть корзину'); b.type = 'button'; b.dataset.cart = '';
 });
 const inCart = id => cart.reduce((a, l) => a + (l.id == id ? l.n : 0), 0);
 const full = id => byId.get(id).stock != null && inCart(id) >= byId.get(id).stock;
@@ -167,44 +178,100 @@ $('cart').addEventListener('click', async e => {
   if (e.target.id == 'copy') { try { await navigator.clipboard.writeText(orderText()); toast(tr('Текст заказа скопирован')); } catch { toast(tr('Не получилось скопировать, отправь через Telegram')); } }
 });
 
-// Навигация: #p/ID открывает товар (такую ссылку можно кидать в канал), #s/запрос — страницу поиска
-let shown = '', home = {}, homeY = 0; // shown: '' главная, 's/запрос', 'c' каталог, 'c/раздел', 'fav', 'hand'
+// Навигация: #p/ID — страница товара, #s/запрос — поиск, #store — страница магазина.
+// Каждый переход добавляет запись в историю, поэтому «Назад» ведёт на прошлую страницу и на то же место.
+let shown = '', home = {}, homeY = 0; // shown: '' главная, 's/запрос', 'c' каталог, 'c/раздел', 'fav', 'hand', 'p/ID', 'store', 'store/reviews', 'store/about'
+const TITLE = document.title;
+history.scrollRestoration = 'manual';
+const memo = new Map(); // запись истории → что было на экране: прокрутка, фильтры, выбор на странице товара
+const newEntry = d => ({k:Date.now().toString(36) + Math.random().toString(36).slice(2), d}); // d: сколько страниц сайта позади
+if (!history.state?.k) history.replaceState(newEntry(0), '');
+let entry = history.state;
 function view(v) {
   if (v === shown) return;
   if (!shown) { home = {cat:st.cat, speed:st.speed, size:st.size, min:st.min, max:st.max, n:st.n}; homeY = scrollY; }
   shown = v;
   hideSug();
-  const [kind, ...rest] = v.split('/'), arg = rest.join('/'), inCat = kind == 'c' && !!arg;
-  document.body.className = !v ? '' : v == 'c' ? 'listing oncat' : inCat ? 'listing incat' : 'listing';
+  const [kind, ...rest] = v.split('/'), arg = rest.join('/'), inCat = kind == 'c' && !!arg, item = kind == 'p' && byId.get(+arg), store = kind == 'store';
+  document.body.className = !v ? '' : v == 'c' ? 'listing oncat' : inCat ? 'listing incat' : item ? 'listing onproduct' : store && arg ? 'listing stab' : 'listing';
+  document.title = item ? `${item.name} — Nice Shop` : store ? `Nice Shop — ${tr('О магазине')}` : TITLE;
+  $('product').hidden = !item;
+  $('storePage').hidden = !store;
   $('catalog').hidden = v != 'c';
-  $('res').hidden = !v || v == 'c';
+  $('res').hidden = !v || v == 'c' || !!item || store;
   $('handPage').hidden = v != 'hand';
-  $('resT').textContent = kind == 's' ? tr('Поиск: «{q}»', {q:arg}) : inCat ? CATS[arg] : v == 'fav' ? tr('Избранное') : v == 'hand' ? tr('Ручная работа') : '';
-  $('back').href = inCat ? '#c' : '#';
-  $('back').textContent = inCat ? tr('← Каталог') : tr('← На главную');
   $('q').value = kind == 's' ? arg : '';
-  const clean = {cat:'', speed:'', size:'', q:'', fav:false, hand:false, min:0, max:0};
-  set(!v ? {...home, q:'', fav:false, hand:false} : kind == 's' ? {...clean, q:arg} : inCat ? {...clean, cat:arg} : {...clean, fav:v == 'fav', hand:v == 'hand'});
-  $('size').value = st.size; $('min').value = st.min || ''; $('max').value = st.max || '';
+  if (item) drawProduct(item);
+  else {
+    $('resT').textContent = kind == 's' ? tr('Поиск: «{q}»', {q:arg}) : inCat ? CATS[arg] : v == 'fav' ? tr('Избранное') : v == 'hand' ? tr('Ручная работа') : '';
+    $('back').href = inCat ? '#c' : '#';
+    $('back').textContent = inCat ? tr('← Каталог') : tr('← На главную');
+    const clean = {cat:'', speed:'', size:'', q:'', fav:false, hand:false, min:0, max:0};
+    set(!v ? {...home, q:'', fav:false, hand:false} : kind == 's' ? {...clean, q:arg} : inCat ? {...clean, cat:arg} : {...clean, fav:v == 'fav', hand:v == 'hand'});
+    $('size').value = st.size; $('min').value = st.min || ''; $('max').value = st.max || '';
+    if (store) drawStore(arg);
+  }
   for (const t of $('tabs').children) t.classList.toggle('on', t.dataset.tab == (v ? kind : 'home'));
   scrollTo(0, v ? 0 : homeY);
 }
-function openProduct(id, opt) {
-  if (!byId.has(id)) return;
-  const again = $('item').open;
-  hideSug();
-  openItem(id);
-  if (opt) for (const r of $('item').querySelectorAll('[name=opt]')) if (r.value == opt) r.click();
-  again ? history.replaceState(history.state, '', '#p/' + id) : history.pushState({item:id}, '', '#p/' + id);
+function drawStore(tab) {
+  const to = '#store' + (tab ? '/' + tab : '');
+  for (const a of $('storeTabs').children) a.setAttribute('aria-current', a.getAttribute('href') == to);
+  $('storeReviews').hidden = tab != 'reviews';
+  $('storeAbout').hidden = tab != 'about';
+  $('storeAbout').querySelector('dl').innerHTML = $('how').querySelector('dl').innerHTML; // те же условия, что в «Как заказать»
+  if (tab == 'reviews') for (const f of hooks.store) f();
 }
-function route() {
+function route(saved) {
   let h = location.hash.slice(1);
   try { h = decodeURIComponent(h); } catch {}
   if ($('zoom').open) $('zoom').close(); // «Назад» в браузере
   const m = h.match(/^p\/(\d+)$/);
-  if (m) { const id = +m[1]; if (byId.has(id) && !($('item').open && cur.id == id)) openItem(id); return; }
-  if ($('item').open) $('item').close();
-  view(h == 'c' || h == 'fav' || h == 'hand' || (h.startsWith('c/') && Object.hasOwn(CATS, h.slice(2))) || (h.startsWith('s/') && h.slice(2).trim()) ? h : '');
+  view(m ? (byId.has(+m[1]) ? h : '') : h == 'c' || h == 'fav' || h == 'hand' || /^store(\/(reviews|about))?$/.test(h) || (h.startsWith('c/') && Object.hasOwn(CATS, h.slice(2))) || (h.startsWith('s/') && h.slice(2).trim()) ? h : '');
+  if (saved?.v === shown) restore(saved);
+}
+function remember() {
+  const s = {y:scrollY, v:shown, st:{...st}};
+  if (shown.startsWith('p/')) Object.assign(s, {form:[...new FormData($('buy'))], shot:$('shot').getAttribute('src').slice(4, -5)});
+  memo.set(entry.k, s);
+}
+function restore(s) {
+  if (shown.startsWith('p/')) {
+    for (const [name, value] of s.form) {
+      const els = [...$('buy').querySelectorAll(`[name="${name}"]`)];
+      if (els[0]?.type == 'radio') els.find(el => el.value == value)?.click(); else if (els[0]) els[0].value = value;
+    }
+    $('product').querySelector(`[data-shot="${s.shot}"]`)?.click();
+  } else if (shown != 'c') {
+    set(s.st); // фильтры и «Показать ещё», иначе не к чему прокручивать
+    $('size').value = st.size; $('min').value = st.min || ''; $('max').value = st.max || ''; $('sort').value = st.sort;
+  }
+  scrollTo(0, s.y);
+}
+function visit(h) {
+  remember();
+  history.pushState(newEntry(entry.d + 1), '', h ? '#' + h : location.pathname + location.search);
+  entry = history.state;
+  route();
+}
+function navigate(h) {
+  if (h == location.hash.slice(1)) return scrollTo(0, 0);
+  if (h.startsWith('store') && shown.startsWith('store')) { history.replaceState(entry, '', '#' + h); return route(); } // вкладки магазина не копят историю
+  visit(h);
+}
+const back = fallback => entry.d ? history.back() : navigate(fallback); // пришли по прямой ссылке — не уходим с сайта
+addEventListener('popstate', () => {
+  remember();
+  const anchor = !history.state?.k; // переход по якорю (#shop): браузер прокрутит сам
+  if (anchor) history.replaceState(newEntry(entry.d + 1), '');
+  entry = history.state;
+  route(anchor ? null : memo.get(entry.k));
+});
+function openProduct(id, opt) {
+  if (!byId.has(id)) return;
+  $('q').blur();
+  navigate('p/' + id);
+  if (opt) for (const r of $('product').querySelectorAll('[name=opt]')) if (r.value == opt) r.click();
 }
 // Фото крупно: на весь экран; тап, щипок или колесо приближают, свайп и стрелки листают
 const zm = {list:[], i:0, s:1, x:0, y:0}, stage = $('zstage'), big = $('zimg'), fingers = new Map();
@@ -224,15 +291,15 @@ function zoomShow(i) {
   zm.i = (i + zm.list.length) % zm.list.length;
   Object.assign(zm, {s:1, x:0, y:0});
   big.src = `img/${zm.list[zm.i]}.webp`;
-  big.alt = cur.name;
+  big.alt = zm.alt;
   zoomDraw();
   $('zcount').textContent = `${zm.i + 1} / ${zm.list.length}`;
 }
-function zoomOpen() {
-  zm.list = cur.pics;
-  for (const el of $('zoom').querySelectorAll('.znav, .zcount')) el.hidden = zm.list.length < 2;
+function zoomOpen(list, at, alt) {
+  Object.assign(zm, {list, alt});
+  for (const el of $('zoom').querySelectorAll('.znav, .zcount')) el.hidden = list.length < 2;
   $('zoom').showModal();
-  zoomShow(Math.max(0, zm.list.indexOf($('shot').getAttribute('src').slice(4, -5))));
+  zoomShow(Math.max(0, list.indexOf(at)));
 }
 const span = () => { const [a, b] = [...fingers.values()]; return {d:Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x:(a.clientX + b.clientX) / 2, y:(a.clientY + b.clientY) / 2}; };
 stage.onpointerdown = e => {
@@ -266,19 +333,14 @@ $('zoom').addEventListener('keydown', e => {
   if (e.key == '-') zoomTo(zm.s / 1.4);
 });
 $('zoom').addEventListener('click', e => { const b = e.target.closest('[data-close], [data-z]'); if (b) b.dataset.z ? zoomShow(zm.i + +b.dataset.z) : $('zoom').close(); });
-// после закрытия в карточке остаётся то фото, на котором остановились
-$('zoom').addEventListener('close', () => { fingers.clear(); $('item').querySelector(`[data-shot="${zm.list[zm.i]}"]`)?.click(); });
-$('item').addEventListener('click', e => { if (e.target.id == 'shot' || e.target.closest('[data-zoom]')) zoomOpen(); });
-
-// крестик и Esc делают шаг назад, чтобы кнопка «Назад» в браузере не застревала на товаре
-$('item').addEventListener('close', () => { if (!location.hash.startsWith('#p/')) return; history.state?.item ? history.back() : history.replaceState(null, '', location.pathname + location.search); });
-addEventListener('hashchange', route);
-for (const d of [$('item'), $('cart')]) d.addEventListener('click', e => { if (e.target == d || e.target.closest('[data-close]')) d.close(); });
+// после закрытия на странице товара остаётся то фото, на котором остановились
+$('zoom').addEventListener('close', () => { fingers.clear(); $('product').querySelector(`[data-shot="${zm.list[zm.i]}"]`)?.click(); });
+$('product').addEventListener('click', e => { if (e.target.id == 'shot' || e.target.closest('[data-zoom]')) zoomOpen(cur.pics, $('shot').getAttribute('src').slice(4, -5), cur.name); });
+$('cart').addEventListener('click', e => { if (e.target == $('cart') || e.target.closest('[data-close]')) $('cart').close(); });
 
 document.addEventListener('click', e => {
   const t = e.target.closest('button,a'); if (!t) return;
-  const d = t.dataset, m = t.getAttribute('href')?.match(/^#p\/(\d+)$/);
-  if (m && !(e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); openProduct(+m[1]); return; }
+  const d = t.dataset, href = t.getAttribute('href');
   if (t.classList.contains('brand') || d.tab == 'home') homeY = 0;
   if ('cat' in d) { const x = $('cats').scrollLeft; set({cat:d.cat}); $('cats').scrollLeft = x; }
   if ('speed' in d) set({speed:d.speed});
@@ -288,9 +350,14 @@ document.addEventListener('click', e => {
   if (d.open) openProduct(+d.open, d.opt);
   if (d.buy) { const p = byId.get(+d.buy); needsChoice(p) ? openProduct(p.id) : add({id:p.id, opt:'', size:p.sizes[0] || '', note:''}); }
   if (d.shot) { $('shot').src = `img/${d.shot}.webp`; for (const b of t.parentNode.children) b.setAttribute('aria-pressed', b == t); }
+  if (d.otz) zoomOpen(OTZIV.map(r => 'otziv-' + r[0]), 'otziv-' + d.otz, tr('Отзыв покупателя'));
+  if ('cart' in d) { drawCart(); $('cart').showModal(); }
+  if ('back' in d) back(d.back);
+  // ссылка на другую страницу сайта (а не якорь на этой же) — переход через историю
+  if (href?.startsWith('#') && !(e.ctrlKey || e.metaKey || e.shiftKey) && !(href.length > 1 && $(href.slice(1)))) { e.preventDefault(); navigate(href.slice(1)); }
 });
 $('more').onclick = () => { st.n += PAGE; draw(); };
-$('favBtn').onclick = () => { location.hash = shown == 'fav' ? '' : 'fav'; };
+$('favBtn').onclick = () => navigate(shown == 'fav' ? '' : 'fav');
 $('cartBtn').onclick = $('cartTab').onclick = () => { drawCart(); $('cart').showModal(); };
 
 // Поиск: список с мини-фото под полем, а по Enter или «Найти» — отдельная страница
@@ -322,10 +389,10 @@ $('q').onkeydown = e => {
 };
 $('search').onsubmit = e => {
   e.preventDefault();
-  const q = $('q').value.trim(), h = '#s/' + encodeURIComponent(q);
+  const q = $('q').value.trim();
   if (!q) return $('q').focus();
   hideSug(); $('q').blur();
-  if (location.hash == h) scrollTo(0, 0); else location.hash = h;
+  navigate('s/' + encodeURIComponent(q));
 };
 addEventListener('pointerdown', e => { if (!$('search').contains(e.target)) hideSug(); });
 $('sort').onchange = e => set({sort:e.target.value});
@@ -376,6 +443,10 @@ setInterval(() => {
   if (!shown && !document.hidden && Date.now() > hold && !$('news').matches(':hover, :focus-within') && !document.querySelector('dialog[open]')) go(at() + 1);
 }, 5000);
 $('tiles').innerHTML = (hm.length ? `<a class="tile hm" href="#hand"><img src="img/${(first(p => p.cat == 'flowers') || hm[0]).post}_t.webp" alt="" loading="lazy"><b>${tr('Ручная работа')}</b><small>${count(hm.length)}</small></a>` : '') + Object.entries(CATS).map(([k, v]) => { const a = ITEMS.filter(p => p.cat == k); return a.length ? `<a class="tile" href="#c/${k}"><img src="img/${a[0].post}_t.webp" alt="" loading="lazy"><b>${v}</b><small>${count(a.length)}</small></a>` : ''; }).join('');
+// страница магазина: цифры о каталоге и отзывы
+const inStock = ITEMS.filter(p => fast(p) && !out(p)).length, sections = Object.keys(CATS).filter(k => ITEMS.some(p => p.cat == k)).length;
+$('storeNums').textContent = [count(ITEMS.length), LANG == 'uz' ? `${sections} ta bo‘lim` : `${sections} ${plural(sections, 'раздел', 'раздела', 'разделов')}`, tr('{n} за 1–3 дня', {n:inStock})].join(' · ');
+$('otz').innerHTML = otz(OTZIV);
 // Крутилка образов: три барабана, понравившееся можно закрепить
 const SLOTS = [
   {title:tr('верх'), test:p => p.cat == 'tops' || p.cat == 'outer'},
@@ -474,6 +545,6 @@ setInterval(() => { for (const el of document.querySelectorAll('[data-until]')) 
 window.NS = {$, tr, esc, sum, toast, X, LANG, byId, hooks, form, dm, hideSug,
   lines: () => cart.map(({id, opt, size, note, engrave, n}) => ({id, opt, size, note, engrave, n})),
   clear: () => { cart = []; keep(); badge(); },
-  drawCart: () => drawCart(), current: () => $('item').open ? cur : null};
+  drawCart: () => drawCart(), current: () => shown.startsWith('p/') ? cur : null, inStore: () => shown == 'store/reviews'};
 draw(); route();
 }

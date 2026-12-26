@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#1e5540">
 <link rel="icon" href="brand/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/unb-cyr.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=3a5a5c15">
+<link rel="stylesheet" href="style.css?v=cd060064">
 </head>
 <body>
 <header class="top">
@@ -71,10 +71,28 @@
   </div>
 </section>
 
+<section class="product" id="product" hidden></section>
+
 <section class="cat-page" id="catalog" hidden><h2>Каталог</h2><div class="tiles" id="tiles"></div></section>
 
 <section class="shop" id="shop">
   <div class="res" id="res" hidden><a class="back" id="back" href="#">← На главную</a><h2 id="resT"></h2></div>
+  <div class="store" id="storePage" hidden>
+    <button type="button" class="back" data-back="">← Назад</button>
+    <div class="store-head">
+      <img src="brand/avatar.png" alt="" width="72" height="72">
+      <div><h2>Nice Shop</h2><p>Ташкент, заказ через Telegram</p><p id="storeNums"></p></div>
+      <div class="store-links"><a class="btn" href="https://t.me/nice_shop34" target="_blank" rel="noopener">Telegram-канал</a><a class="btn line" href="https://t.me/axi_niice" target="_blank" rel="noopener">Написать</a></div>
+    </div>
+    <nav class="store-tabs" id="storeTabs" aria-label="Разделы магазина"><a href="#store">Товары</a><a href="#store/reviews">Отзывы</a><a href="#store/about">О магазине</a></nav>
+    <div id="storeReviews" hidden>
+      <div class="rev" id="storeRev" hidden></div>
+      <p class="hint">Скриншоты из переписки с покупателями, имена обрезаны.</p>
+      <div class="otz" id="otz"></div>
+      <a class="more-link" href="https://t.me/niceshop_otziv" target="_blank" rel="noopener">Все отзывы в Telegram ›</a>
+    </div>
+    <div class="about" id="storeAbout" hidden><dl></dl></div>
+  </div>
   <div class="hand" id="handPage" hidden>
     <p>Свечи, букеты, картины и другие вещи, сделанные руками.</p>
     <details class="wish">
@@ -118,7 +136,7 @@
 
 <footer>
   <span class="brand"><img src="brand/logo-header.svg" alt="Nice Shop"></span>
-  <nav><a href="https://t.me/nice_shop34" target="_blank" rel="noopener">Канал</a><a href="https://t.me/niceshop_otziv" target="_blank" rel="noopener">Отзывы</a><a href="https://t.me/axi_niice" target="_blank" rel="noopener">Написать администратору</a></nav>
+  <nav><a href="https://t.me/nice_shop34" target="_blank" rel="noopener">Канал</a><a href="#store">О магазине</a><a href="#store/reviews">Отзывы</a><a href="https://t.me/axi_niice" target="_blank" rel="noopener">Написать администратору</a></nav>
 </footer>
 
 <nav class="tabbar" id="tabs" aria-label="Разделы">
@@ -128,7 +146,6 @@
   <button type="button" data-tab="cart" id="cartTab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/></svg>Корзина<b id="cartN2" hidden></b></button>
 </nav>
 
-<dialog id="item" class="item" aria-labelledby="iName"></dialog>
 <dialog id="cart" class="cart" aria-labelledby="cName"></dialog>
 <dialog id="zoom" class="zoom" aria-label="Фото крупно">
   <div class="zstage" id="zstage"><img id="zimg" alt=""></div>
@@ -139,7 +156,7 @@
 </dialog>
 <div class="toast" id="toast" role="status"></div>
 <script src="data.js?v=939b15b2"></script>
-<script src="uz.js?v=f037faaf"></script>
-<script src="app.js?v=fd92a04f"></script>
+<script src="uz.js?v=08d33045"></script>
+<script src="app.js?v=9f3066cf"></script>
 </body>
 </html>
