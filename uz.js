@@ -541,4 +541,5 @@ window.UZ={
 "Скриншоты из переписки с покупателями, имена обрезаны.":"Xaridorlar bilan yozishmalardan skrinshotlar, ismlar kesib tashlangan.",
 "Все отзывы в Telegram ›":"Barcha fikrlar Telegramda ›",
 "{n} за 1–3 дня":"{n} tasi 1–3 kunda",
-"Добавлено. Открыть корзину":"Qo‘shildi. Savatni ochish"};
+"Добавлено. Открыть корзину":"Qo‘shildi. Savatni ochish",
+"Заказ оформляется через Nice Shop":"Buyurtma Nice Shop orqali rasmiylashtiriladi"};

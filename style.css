@@ -236,8 +236,8 @@ button.back{justify-self:start;padding:0;border:0;background:none;color:var(--in
 .pd{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,3.5vw,56px);align-items:start}
 .act-price{display:none}
 .seller{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px;text-decoration:none}
-.seller img{flex:none;width:44px;height:44px;border-radius:50%}
-.seller span{display:grid;line-height:1.35}.seller small{color:var(--soft);font-size:13px}
+.seller img,.seller .ava{flex:none;width:44px;height:44px;border-radius:50%}
+.seller .who{display:grid;line-height:1.35}.seller small{color:var(--soft);font-size:13px}
 .seller::after{content:'›';margin-left:auto;font-size:28px;line-height:1;color:var(--soft)}
 .terms{display:grid;gap:8px;margin:0;padding:14px 16px;list-style:none;border-radius:14px;background:var(--cream);font-size:15px}
 .product section,.product .rev{margin-top:36px}
@@ -254,7 +254,8 @@ figcaption{margin-top:4px;color:var(--soft);font-size:13px}
 /* Страница магазина */
 .store{display:grid;grid-template-columns:minmax(0,1fr);margin-bottom:12px}
 .store-head{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px;padding:18px;border-radius:18px;background:var(--cream)}
-.store-head>img{width:72px;height:72px;border-radius:50%}
+#storeAva{flex:none}#storeAva img{width:72px;height:72px;border-radius:50%}
+.ava{display:grid;place-items:center;width:var(--s);height:var(--s);border-radius:50%;background:var(--brand);color:var(--cream);font:700 calc(var(--s)*.45)/1 Unbounded,sans-serif}
 .store-head>div:nth-child(2){flex:1 1 220px}
 .store-head p{color:var(--soft)}
 .store-links{display:flex;flex-wrap:wrap;gap:8px}.store-links .btn.line{color:var(--accent)}

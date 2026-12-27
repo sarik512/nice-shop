@@ -29,10 +29,14 @@ const BAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20Z"/></svg>';
 // Отзывы покупателей из канала t.me/niceshop_otziv: [пост, раздел, что купили, высота фото]. Имена и аватарки на снимках обрезаны.
 const OTZIV = [['124', 'acc', 'Обвесы', 514], ['123', 'box', 'Секретный бокс', 300], ['122', 'candles', 'Свеча', 442], ['125', '', 'Заказ', 180], ['118', '', 'Подарок сестре', 92], ['117', 'cozy', 'Кроссовки', 542], ['108', 'tops', 'Кофты', 308], ['107', 'bags', 'Рюкзак', 464], ['106', 'bags', 'Сумка', 414], ['105', 'bags', 'Шоппер', 423], ['103', 'cozy', 'Туфли', 460], ['102', 'bags', 'Сумка', 418], ['101', 'bags', 'Сумка', 282], ['100', 'cozy', 'Туфли', 486]];
+// Магазины: откуда взят товар. Видно по имени фото: h — канал ручной работы, u — Uzum, остальное — наш канал и админка.
+const SHOPS = {nice:'Nice Shop', hand:'Hand Made Products', yoho:'YoHo Store'};
+const storeUrl = k => k == 'nice' ? '#store' : '#store/' + k;
+const ava = (k, s) => k == 'nice' ? `<img src="brand/avatar.png" alt="" width="${s}" height="${s}">` : `<span class="ava" style="--s:${s}px" aria-hidden="true">${SHOPS[k][0]}</span>`;
 
 let fav = new Set(load('fav', []).filter(id => byId.has(id)));
 let cart = load('cart', []).filter(l => byId.has(l.id) && byId.get(l.id).stock !== 0);
-const st = {cat:'', speed:'', size:'', sort:'new', q:'', fav:false, hand:false, min:0, max:0, n:PAGE};
+const st = {cat:'', speed:'', size:'', sort:'new', q:'', fav:false, hand:false, shop:'', min:0, max:0, n:PAGE};
 
 // Сроки: 31 декабря считаем от сегодняшней даты покупателя
 const now = new Date(), nyDays = now.getMonth() == 11 ? 31 - now.getDate() : 0;
@@ -58,6 +62,7 @@ const norm = s => s.toLowerCase().replace(/ё/g, 'е');
 const words = s => norm(s).split(/\s+/).filter(Boolean).map(w => w.length > 4 ? w.slice(0, -1) : w);
 for (const p of ITEMS) {
   p.ru = p.name;
+  p.shop = {h:'hand', u:'yoho'}[p.pics[0]?.[0]] || 'nice';
   if (LANG == 'uz') p.name = p.uz || UZ[p.ru] || p.ru;
   p.engrave ??= /деревян/i.test(p.ru + p.text);
   // «Ручная работа»: свечи, букеты, картины, дерево и всё, где так написано
@@ -67,7 +72,7 @@ for (const p of ITEMS) {
 
 function result(skipCat) {
   const want = words(st.q);
-  const r = ITEMS.filter(p => (skipCat || !st.cat || p.cat == st.cat) && SPEED[st.speed][1](p) && (!st.size || p.sizes.includes(st.size)) && (!st.fav || fav.has(p.id)) && (!st.hand || p.hand) && (!st.min || p.price >= st.min) && (!st.max || p.price && p.price <= st.max) && want.every(w => p.find.includes(w)));
+  const r = ITEMS.filter(p => (skipCat || !st.cat || p.cat == st.cat) && SPEED[st.speed][1](p) && (!st.size || p.sizes.includes(st.size)) && (!st.fav || fav.has(p.id)) && (!st.hand || p.hand) && (!st.shop || p.shop == st.shop) && (!st.min || p.price >= st.min) && (!st.max || p.price && p.price <= st.max) && want.every(w => p.find.includes(w)));
   const f = {new:(a, b) => b.post - a.post, low:(a, b) => a.price - b.price, high:(a, b) => b.price - a.price, fast:(a, b) => (a.days?.[1] ?? 99) - (b.days?.[1] ?? 99) || b.post - a.post}[st.sort];
   return r.sort((a, b) => !a.price - !b.price || f(a, b));  // «цена по запросу» всегда в конце
 }
@@ -110,11 +115,11 @@ function drawProduct(p) {
   ${p.engrave && p.price ? `<label><span class="lab">${tr('Гравировка: имя или надпись, по желанию')}</span><input class="fld" name="engrave" maxlength="40"></label>` : ''}
   <p class="err" id="err" role="alert" hidden></p>
   <div class="act"><b class="act-price">${priceText(p)}</b>${p.price ? `<button class="btn"${out(p) ? ' disabled' : ''}>${out(p) ? tr('Нет в наличии') : tr('В корзину')}</button>` : `<a class="btn" href="https://t.me/${ADMIN}?text=${encodeURIComponent('Здравствуйте! Хочу узнать цену: ' + p.ru)}" target="_blank" rel="noopener">${tr('Узнать цену в Telegram')}</a>`}</div>
-  <a class="seller" href="#store"><img src="brand/avatar.png" alt="" width="44" height="44"><span><small>${tr('Продавец')}</small><b>Nice Shop</b><small>${tr('Перейти в магазин')} · ${count(ITEMS.length)}</small></span></a>
+  <a class="seller" href="${storeUrl(p.shop)}">${ava(p.shop, 44)}<span class="who"><small>${tr('Продавец')}</small><b>${SHOPS[p.shop]}</b><small>${tr('Перейти в магазин')} · ${count(ITEMS.filter(x => x.shop == p.shop).length)}</small></span></a>
   <ul class="terms"><li><b>${tr('Доставка')}.</b> ${tr('Яндекс Такси, почта BTS по Узбекистану или самовывоз с Юнусабада.')}</li><li><b>${tr('Оплата')}.</b> ${tr('Предоплата 70–100%.')}</li><li><b>${tr('Возврат')}.</b> ${tr('Возврата и обмена нет, кроме брака. Перед заказом сверь размер.')}</li></ul></form></div>
   <section><h2>${tr('Описание')}</h2><p class="src">${esc(p.text)}</p>${p.post < 1e6 ? `<a class="more-link" href="https://t.me/nice_shop34/${p.post}" target="_blank" rel="noopener">${tr('Пост в канале')}</a>` : ''}</section>
   <div class="rev" id="rev" hidden></div>
-  <section><h2>${tr('Отзывы о магазине')}</h2><div class="otz-row">${otz(seen)}</div><a class="more-link" href="#store/reviews">${tr('Все отзывы')} ›</a></section>
+  ${p.shop == 'nice' ? `<section><h2>${tr('Отзывы о магазине')}</h2><div class="otz-row">${otz(seen)}</div><a class="more-link" href="#store/reviews">${tr('Все отзывы')} ›</a></section>` : ''}
   ${sim.length ? `<section><h2>${tr('Похожие товары')}</h2><div class="grid">${sim.map(card).join('')}</div></section>` : ''}`;
   for (const f of hooks.item) f(p);
 }
@@ -156,7 +161,7 @@ const info = l => [l.opt && tr(l.opt), l.size && tr('размер {s}', {s:tr(l.
 const infoRu = l => [l.opt, l.size && 'размер ' + l.size, l.engrave && 'гравировка: ' + l.engrave, l.note].filter(Boolean).join(', '); // менеджеру пишем по-русски
 const form = {name:'', way:'Яндекс Такси', note:'', phone:'', ...load('form', {})};
 function orderText() {
-  return ['Здравствуйте! Хочу заказать:', '', ...cart.map((l, i) => { const p = byId.get(l.id); return `${i + 1}. ${p.ru}${infoRu(l) ? ` (${infoRu(l)})` : ''}, ${l.n} шт, ${sumRu(cost(l) * l.n)}${p.post < 1e6 ? `\nhttps://t.me/nice_shop34/${p.post}` : ''}`; }), '', `Итого: ${sumRu(total())} без доставки`, `Доставка: ${form.way}`, form.name && `Имя: ${form.name}`, form.note && `Комментарий: ${form.note}`].filter((s, i, a) => s || i < a.length - 2).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return ['Здравствуйте! Хочу заказать:', '', ...cart.map((l, i) => { const p = byId.get(l.id); return `${i + 1}. ${p.ru}${p.shop != 'nice' ? ` [${SHOPS[p.shop]}]` : ''}${infoRu(l) ? ` (${infoRu(l)})` : ''}, ${l.n} шт, ${sumRu(cost(l) * l.n)}${p.post < 1e6 ? `\nhttps://t.me/nice_shop34/${p.post}` : ''}`; }), '', `Итого: ${sumRu(total())} без доставки`, `Доставка: ${form.way}`, form.name && `Имя: ${form.name}`, form.note && `Комментарий: ${form.note}`].filter((s, i, a) => s || i < a.length - 2).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 function drawCart() {
   const top = $('cart').querySelector('.body')?.scrollTop || 0;
@@ -193,8 +198,9 @@ function view(v) {
   shown = v;
   hideSug();
   const [kind, ...rest] = v.split('/'), arg = rest.join('/'), inCat = kind == 'c' && !!arg, item = kind == 'p' && byId.get(+arg), store = kind == 'store';
-  document.body.className = !v ? '' : v == 'c' ? 'listing oncat' : inCat ? 'listing incat' : item ? 'listing onproduct' : store && arg ? 'listing stab' : 'listing';
-  document.title = item ? `${item.name} — Nice Shop` : store ? `Nice Shop — ${tr('О магазине')}` : TITLE;
+  const shop = store && Object.hasOwn(SHOPS, rest[0] ?? '') ? rest[0] : 'nice', tab = store ? rest[shop == 'nice' ? 0 : 1] || '' : '';
+  document.body.className = !v ? '' : v == 'c' ? 'listing oncat' : inCat ? 'listing incat' : item ? 'listing onproduct' : tab ? 'listing stab' : 'listing';
+  document.title = item ? `${item.name} — Nice Shop` : store ? (shop == 'nice' ? `Nice Shop — ${tr('О магазине')}` : `${SHOPS[shop]} — Nice Shop`) : TITLE;
   $('product').hidden = !item;
   $('storePage').hidden = !store;
   $('catalog').hidden = v != 'c';
@@ -206,17 +212,26 @@ function view(v) {
     $('resT').textContent = kind == 's' ? tr('Поиск: «{q}»', {q:arg}) : inCat ? CATS[arg] : v == 'fav' ? tr('Избранное') : v == 'hand' ? tr('Ручная работа') : '';
     $('back').href = inCat ? '#c' : '#';
     $('back').textContent = inCat ? tr('← Каталог') : tr('← На главную');
-    const clean = {cat:'', speed:'', size:'', q:'', fav:false, hand:false, min:0, max:0};
-    set(!v ? {...home, q:'', fav:false, hand:false} : kind == 's' ? {...clean, q:arg} : inCat ? {...clean, cat:arg} : {...clean, fav:v == 'fav', hand:v == 'hand'});
+    const clean = {cat:'', speed:'', size:'', q:'', fav:false, hand:false, shop:'', min:0, max:0};
+    set(!v ? {...home, q:'', fav:false, hand:false, shop:''} : kind == 's' ? {...clean, q:arg} : inCat ? {...clean, cat:arg} : store ? {...clean, shop} : {...clean, fav:v == 'fav', hand:v == 'hand'});
     $('size').value = st.size; $('min').value = st.min || ''; $('max').value = st.max || '';
-    if (store) drawStore(arg);
+    if (store) drawStore(shop, tab);
   }
   for (const t of $('tabs').children) t.classList.toggle('on', t.dataset.tab == (v ? kind : 'home'));
   scrollTo(0, v ? 0 : homeY);
 }
-function drawStore(tab) {
-  const to = '#store' + (tab ? '/' + tab : '');
-  for (const a of $('storeTabs').children) a.setAttribute('aria-current', a.getAttribute('href') == to);
+function drawStore(shop, tab) {
+  const list = ITEMS.filter(p => p.shop == shop), sections = new Set(list.map(p => p.cat)).size, soon = list.filter(p => fast(p) && !out(p)).length;
+  $('storeAva').innerHTML = ava(shop, 72);
+  $('storeName').textContent = SHOPS[shop];
+  $('storeSub').textContent = shop == 'nice' ? tr('Ташкент, заказ через Telegram') : tr('Заказ оформляется через Nice Shop');
+  $('storeNums').textContent = [count(list.length), LANG == 'uz' ? `${sections} ta bo‘lim` : `${sections} ${plural(sections, 'раздел', 'раздела', 'разделов')}`, soon && tr('{n} за 1–3 дня', {n:soon})].filter(Boolean).join(' · ');
+  $('storeChannel').hidden = shop != 'nice';
+  const [goods, reviews, about] = $('storeTabs').children, to = storeUrl(shop) + (tab ? '/' + tab : '');
+  goods.setAttribute('href', storeUrl(shop));
+  reviews.hidden = shop != 'nice'; // скриншоты отзывов есть только у Nice Shop
+  about.setAttribute('href', storeUrl(shop) + '/about');
+  for (const a of [goods, reviews, about]) a.setAttribute('aria-current', a.getAttribute('href') == to);
   $('storeReviews').hidden = tab != 'reviews';
   $('storeAbout').hidden = tab != 'about';
   $('storeAbout').querySelector('dl').innerHTML = $('how').querySelector('dl').innerHTML; // те же условия, что в «Как заказать»
@@ -227,7 +242,7 @@ function route(saved) {
   try { h = decodeURIComponent(h); } catch {}
   if ($('zoom').open) $('zoom').close(); // «Назад» в браузере
   const m = h.match(/^p\/(\d+)$/);
-  view(m ? (byId.has(+m[1]) ? h : '') : h == 'c' || h == 'fav' || h == 'hand' || /^store(\/(reviews|about))?$/.test(h) || (h.startsWith('c/') && Object.hasOwn(CATS, h.slice(2))) || (h.startsWith('s/') && h.slice(2).trim()) ? h : '');
+  view(m ? (byId.has(+m[1]) ? h : '') : h == 'c' || h == 'fav' || h == 'hand' || /^store(\/(reviews|about)|\/(hand|yoho)(\/about)?)?$/.test(h) || (h.startsWith('c/') && Object.hasOwn(CATS, h.slice(2))) || (h.startsWith('s/') && h.slice(2).trim()) ? h : '');
   if (saved?.v === shown) restore(saved);
 }
 function remember() {
@@ -256,7 +271,8 @@ function visit(h) {
 }
 function navigate(h) {
   if (h == location.hash.slice(1)) return scrollTo(0, 0);
-  if (h.startsWith('store') && shown.startsWith('store')) { history.replaceState(entry, '', '#' + h); return route(); } // вкладки магазина не копят историю
+  const who = s => s.match(/^store\/(hand|yoho)/)?.[1] || '';
+  if (h.startsWith('store') && shown.startsWith('store') && who(h) == who(shown)) { history.replaceState(entry, '', '#' + h); return route(); } // вкладки магазина не копят историю
   visit(h);
 }
 const back = fallback => entry.d ? history.back() : navigate(fallback); // пришли по прямой ссылке — не уходим с сайта
@@ -443,9 +459,7 @@ setInterval(() => {
   if (!shown && !document.hidden && Date.now() > hold && !$('news').matches(':hover, :focus-within') && !document.querySelector('dialog[open]')) go(at() + 1);
 }, 5000);
 $('tiles').innerHTML = (hm.length ? `<a class="tile hm" href="#hand"><img src="img/${(first(p => p.cat == 'flowers') || hm[0]).post}_t.webp" alt="" loading="lazy"><b>${tr('Ручная работа')}</b><small>${count(hm.length)}</small></a>` : '') + Object.entries(CATS).map(([k, v]) => { const a = ITEMS.filter(p => p.cat == k); return a.length ? `<a class="tile" href="#c/${k}"><img src="img/${a[0].post}_t.webp" alt="" loading="lazy"><b>${v}</b><small>${count(a.length)}</small></a>` : ''; }).join('');
-// страница магазина: цифры о каталоге и отзывы
-const inStock = ITEMS.filter(p => fast(p) && !out(p)).length, sections = Object.keys(CATS).filter(k => ITEMS.some(p => p.cat == k)).length;
-$('storeNums').textContent = [count(ITEMS.length), LANG == 'uz' ? `${sections} ta bo‘lim` : `${sections} ${plural(sections, 'раздел', 'раздела', 'разделов')}`, tr('{n} за 1–3 дня', {n:inStock})].join(' · ');
+// отзывы на странице магазина
 $('otz').innerHTML = otz(OTZIV);
 // Крутилка образов: три барабана, понравившееся можно закрепить
 const SLOTS = [
